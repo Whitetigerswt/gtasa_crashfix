@@ -282,6 +282,35 @@ void _declspec(naked) HOOK_Fx_AddBulletImpact(void)
 	}
 }
 
+#define FUNC_CRadar_StreamRadarSections                    0x584C50
+#define FUNC_CRadar_DrawRadarMap                           0x586880
+#define FUNC_CRadar_DrawRadarMap_End                       0x586B00
+#define VAR_MenuActive                                     0xBA67A4
+
+typedef void (__cdecl *StreamRadarSections_t)(int x, int y);
+
+void __cdecl StreamRadarSectionsUnlessMenuActive(int x, int y)
+{
+	if (*(volatile bool*)VAR_MenuActive)
+	{
+		return;
+	}
+
+	((StreamRadarSections_t)FUNC_CRadar_StreamRadarSections)(x, y);
+}
+
+void InstallPauseMapTilesFix()
+{
+	for (DWORD address = FUNC_CRadar_DrawRadarMap; address <= FUNC_CRadar_DrawRadarMap_End - 5; address++)
+	{
+		if (*(BYTE*)address == 0xE8 && address + 5 + *(DWORD*)(address + 1) == FUNC_CRadar_StreamRadarSections)
+		{
+			HookInstallCall(address, (DWORD)StreamRadarSectionsUnlessMenuActive);
+			return;
+		}
+	}
+}
+
 void InitHooks_Fixes ()
 {
 	HookInstall ( HOOKPOS_GetFxQuality, (DWORD)HOOK_GetFxQuality, 5 );
@@ -292,5 +321,6 @@ void InitHooks_Fixes ()
 	//HookInstall( SECOND_HOOKPOS_FixClimbBug, (DWORD)HOOK_FixClimbBug, 5);
 	EZHookInstall(Fx_AddBulletImpact);
 	EZHookInstall(FixMouseStuck);
+	InstallPauseMapTilesFix();
 	//HookInstall( 0x67A110, (DWORD)HOOK_ClimbConstructor, 7);
 }
